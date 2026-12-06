@@ -125,7 +125,10 @@ def test_session_record():
     s.save('receptor')
     rec = json.load(open(os.path.join(s.folder, 'session.json')))
     check(rec['input']['name'] == '1a3r.pdb' and len(rec['input']['md5']) == 32)
-    check(rec['environment']['adfr_dist'].startswith('adfr-'), rec['environment'])
+    env = rec['environment']
+    # adfr-0.0.24 in the ADCP 1.1 suite, sanlab_adfr-<v> from the 3.10+ index
+    check((env['adfr_dist'] or '').startswith(('adfr-', 'sanlab_adfr-')), env)
+    check((env['molkit2_dist'] or '').startswith(('molkit2-', 'sanlab_molkit2-')), env)
     check(set(rec['environment']['adfr_md5']) >= {'utils/runAGFR.py', 'recFromPDB.py'})
     check([e['what'] for e in rec['events']] == ['check'], rec['events'])
     check(rec['saves'][0]['files'][0]['name'] == '1a3r_rec.pdbqt')
@@ -224,3 +227,34 @@ def test_clicking_a_chain_focuses_on_that_chain():
     res = find(t, kind='residue', parent='protein')[3]
     check(set(s.focus(res.id)['indices']) == set(flags.focus_indices(res)))
     check(len(s.focus(res.id)['indices']) < len(seen))
+
+
+def test_dist_names_the_wheel_that_installed_the_package():
+    """env._dist finds sanlab_<name> dist-infos (the 3.10+ wheels) as well as
+    <name> ones (the ADCP 1.1 suite). When both are present, the one whose
+    RECORD lists the package's __init__.py wins, whichever sorts last."""
+    from adapt import env
+    from common import outdir
+
+    def site(name, dists):
+        d = outdir(name)
+        os.makedirs(os.path.join(d, 'ADFR'), exist_ok=True)
+        open(os.path.join(d, 'ADFR', '__init__.py'), 'w').close()
+        for dist, owns in dists:
+            os.makedirs(os.path.join(d, dist), exist_ok=True)
+            with open(os.path.join(d, dist, 'RECORD'), 'w') as fh:
+                fh.write('ADFR/__init__.py,sha256=x,0\n' if owns else 'other/x.py,,\n')
+        return os.path.join(d, 'ADFR')
+
+    pkg = site('dist_py3', [('sanlab_adfr-0.0.25.post1.dist-info', True)])
+    check(env._dist(pkg, 'adfr') == 'sanlab_adfr-0.0.25.post1', env._dist(pkg, 'adfr'))
+    pkg = site('dist_py37', [('adfr-0.0.24.dist-info', True)])
+    check(env._dist(pkg, 'adfr') == 'adfr-0.0.24', env._dist(pkg, 'adfr'))
+    # a stale adfr-0.0.9 left behind sorts after sanlab_..., but did not install ADFR/
+    pkg = site('dist_both', [('sanlab_adfr-0.0.25.post1.dist-info', True),
+                             ('adfr-0.0.9.dist-info', False)])
+    check(env._dist(pkg, 'adfr') == 'sanlab_adfr-0.0.25.post1', env._dist(pkg, 'adfr'))
+    # adfrcc is another distribution, not a version of adfr (with no adfr
+    # dist-info, _dist falls through to `git describe`, so only say what it is not)
+    pkg = site('dist_cc', [('sanlab_adfrcc-0.0.2.dist-info', False)])
+    check('adfrcc' not in (env._dist(pkg, 'adfr') or ''), env._dist(pkg, 'adfr'))

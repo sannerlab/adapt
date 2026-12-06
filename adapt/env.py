@@ -71,13 +71,33 @@ def _git(path, *args):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
+def _records(dist_info, path):
+    """Whether the RECORD of `dist_info` lists `path` (it installed that file)."""
+    try:
+        with open(os.path.join(dist_info, 'RECORD')) as fh:
+            return any(line.split(',', 1)[0] == path for line in fh)
+    except OSError:
+        return False
+
+
 def _dist(pkg, name):
-    """The installed distribution of package folder `pkg` ('adfr-0.0.22'), or,
+    """The installed distribution of package folder `pkg` ('adfr-0.0.24', or
+    'sanlab_adfr-0.0.25.post1' from the Sanner lab's Python 3.10+ index), or,
     for a source checkout used in development (ADAPT_DEV_PATH), its git
-    revision ('adfr-v0.0.22-3-g1a2b3c4-dirty (source)')."""
-    dist = sorted(glob.glob(os.path.join(os.path.dirname(pkg), name + '-*.dist-info')))
-    if dist:
-        return os.path.basename(dist[-1])[:-len('.dist-info')]
+    revision ('adfr-v0.0.22-3-g1a2b3c4-dirty (source)').
+
+    The 3.10+ wheels are named sanlab_<name> (sanlab_adfr still imports ADFR).
+    Looking only for <name>-*.dist-info recorded None for every one of them, so
+    a session no longer said which ADFR wrote its receptor. When several are
+    present, the one whose RECORD lists this package's __init__.py is the one
+    that installed these files."""
+    site = os.path.dirname(pkg)
+    dist = sorted(glob.glob(os.path.join(site, name + '-*.dist-info')) +
+                  glob.glob(os.path.join(site, 'sanlab_' + name + '-*.dist-info')))
+    owner = [d for d in dist
+             if _records(d, os.path.basename(pkg) + '/__init__.py')]
+    if owner or dist:
+        return os.path.basename((owner or dist)[-1])[:-len('.dist-info')]
     rev = _git(os.path.realpath(pkg), 'describe', '--tags', '--always', '--dirty')
     return '%s-%s (source)' % (name, rev) if rev else None
 
