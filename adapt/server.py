@@ -303,6 +303,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._run(app.list_sessions)
         if u.path == '/api/structure':
             return self._run(lambda: app.session(g('s')).structure(g('tab')))
+        if u.path == '/api/buttons':
+            # What the rec./lig./other buttons are enabled on: whether this
+            # session currently has a receptor, ligand(s) and other atoms.
+            # Read-only and cheap -- api/session drains the log the page has
+            # not shown yet, so an embedder must not call that just to ask.
+            return self._run(lambda: app.session(g('s')).buttons())
         if u.path == '/api/focus':
             return self._run(lambda: app.session(g('s')).focus(g('node')))
         if u.path == '/api/mutateopts':

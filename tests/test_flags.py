@@ -193,3 +193,34 @@ def test_modified_residue_menu():
     check(b505 and all(l[17:20] == 'LYS' for l in b505), 'B 505 written as LYS')
     s.mutate(mlz.id, 'MLZ')
     check(mlz.label == "MLZ'505" and mlz.key not in s.profile._resToMutate, mlz.label)
+
+
+def test_clicking_a_chain_focuses_on_that_chain():
+    """A chain row is a bare Node: tree.build never gives it a `sel`, so
+    focus_indices returned nothing, the viewer highlighted nothing and the
+    camera never moved. Clicking a chain looked like a dead widget.
+
+    The indices must be that chain's atoms and nobody else's -- a fallback
+    that returned the whole structure would move the camera and still be
+    wrong.
+    """
+    from adapt import flags
+
+    s = session('1a3r.pdb', 'chainfocus')
+    t = s.tree()
+    chains = [r for r in t.roots if r.kind == 'chain']
+    check(len(chains) > 1, 'need a multi-chain entry to tell chains apart')
+
+    seen = set()
+    for root in chains:
+        got = s.focus(root.id)['indices']
+        check(len(got) > 0, 'chain %s focuses on nothing' % root.label)
+        chids = set(t._ag[i].getChid() for i in got)
+        check(chids == {root.label}, (root.label, sorted(chids)))
+        check(not (seen & set(got)), 'chains overlap')
+        seen |= set(got)
+
+    # A residue still focuses on itself, not on everything above it.
+    res = find(t, kind='residue', parent='protein')[3]
+    check(set(s.focus(res.id)['indices']) == set(flags.focus_indices(res)))
+    check(len(s.focus(res.id)['indices']) < len(seen))

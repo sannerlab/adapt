@@ -474,6 +474,7 @@ function applyView(d){
     $('showrec').disabled = $('saverec').disabled = !d.buttons.receptor;
     $('showlig').disabled = $('savelig').disabled = !d.buttons.ligand;
     $('showother').disabled = !d.buttons.other;
+    $('fitview').disabled = false;
   }
   if(d.atoms != null){ ATOMS = d.atoms; restyle(); }
   // rebuilt residues: those that came with the answer, else the server's
@@ -490,6 +491,12 @@ async function show(what, scheme){
   highlight(d.indices, scheme, true);
   status(d.indices.length + ' atoms: ' + what);
 }
+/* Back to the whole structure: a highlight zooms in, and there was no way
+   out of that except reloading the page. */
+$('fitview').onclick = () => {
+  if(FLYING){ clearTimeout(FLYING); FLYING = null; }
+  HL = null; restyle(); viewer().zoomTo({}, FLY); viewer().render();
+};
 $('showrec').onclick = () => show('receptor', 'greenCarbon');
 $('showlig').onclick = () => show('ligand', 'greenCarbon');
 $('showother').onclick = () => show('other', 'orangeCarbon');
@@ -704,17 +711,36 @@ function extent(indices){
   return r;
 }
 
+/* How long the camera takes to travel, in ms. AGFRgui interpolates the
+   translation and the scale rather than cutting, and that is not decoration:
+   a cut leaves you asking which part of the molecule you are now looking at,
+   while a half-second flight shows you where it went. */
+const FLY = 500;
+let FLYING = null;    // the pending step-back, if a flight is in the air
+
+/* Frame a selection, then step back so its surroundings stay visible.
+   A selection spread over the molecule (a whole category, all the waters)
+   is framed as it is.
+
+   THE TWO MOVES ARE SEQUENTIAL, NOT SIMULTANEOUS. zoomTo and zoom each
+   animate from the camera as it is WHEN THEY ARE CALLED, so firing both at
+   once makes the second compute its target from the pre-flight camera and
+   the two interpolations fight. Clicking residue after residue then shrank
+   the view a little further every time, which is what it looked like. The
+   step-back now waits for the flight to land, and a new click cancels a
+   step-back still waiting. */
 function highlight(indices, scheme, zoom){
   if(!MODEL) return;
   const v = viewer();
   HL = {indices: indices, scheme: scheme};
   const sel = paintHighlight(HL);
+  if(FLYING){ clearTimeout(FLYING); FLYING = null; }
   if(zoom && indices.length){
-    v.zoomTo(sel);
-    // a residue or an ion fills the view once zoomed to: step back so its
-    // surroundings stay visible. A selection spread over the molecule (a whole
-    // category, all the waters) is framed as it is.
-    if(!HL.wide) v.zoom(0.35);
+    v.zoomTo(sel, FLY);
+    if(!HL.wide){
+      FLYING = setTimeout(function(){ FLYING = null; v.zoom(0.35, 200); v.render(); },
+                          FLY + 30);
+    }
   }
   v.render();
 }
@@ -766,6 +792,12 @@ $('theme').onclick = () => {
 /* Opened with ?session=<id> (a session made elsewhere, e.g. by a tool calling
    /api/upload), or ?pdb=<ID> (fetched from the RCSB), and optionally
    &tab=<name> (ASU, Biomol 1, ...): show it straight away. */
+/* ?embed=1: ADapt is inside another application's page, and that application
+   drives the saving. Its own save buttons are hidden rather than removed --
+   nothing else changes, and a plain ADapt is unaffected. */
+if(new URLSearchParams(location.search).get('embed') === '1')
+  document.body.classList.add('embed');
+
 (async () => {
   const P = new URLSearchParams(location.search);
   const sid = P.get('session'), code = (P.get('pdb') || '').trim(), tab = P.get('tab');

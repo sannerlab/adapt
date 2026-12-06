@@ -82,3 +82,8 @@ body.drag main{outline:3px dashed var(--accent);outline-offset:-6px}
 #ligwarn{margin:4px 0 6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);font-size:13px;line-height:1.5}
 #ligwarn button{margin-left:6px}
 a.btn{text-decoration:none;display:inline-block}
+
+/* Embedded in another application (?embed=1): that application writes the
+   files through api/save, so offering the same two buttons here is two ways
+   to do one thing, one of which the host does not know about. */
+body.embed #saverec, body.embed #savelig, body.embed #savesbox { display: none; }

@@ -206,7 +206,14 @@ def charges(tree):
 
 
 def focus_indices(node):
-    """The atoms onClick hands to visuallyIdentify."""
+    """The atoms onClick hands to visuallyIdentify.
+
+    A node with no selection of its own falls back to the union of its
+    children's. A CHAIN row is such a node -- tree.build makes it a bare
+    Node and never gives it a `sel` -- so clicking a chain highlighted
+    nothing and never moved the view, which is indistinguishable from a
+    dead widget. Every group row is now focusable.
+    """
     obj = None
     if node.sel is not None:
         obj = node.sel
@@ -214,4 +221,13 @@ def focus_indices(node):
             obj = obj.select('receptor')
     elif node.gapsel is not None:
         obj = node.gapsel
-    return [] if obj is None else [int(i) for i in obj.getIndices()]
+    if obj is not None:
+        return [int(i) for i in obj.getIndices()]
+    out = []
+    seen = set()
+    for child in node.children:
+        for i in focus_indices(child):
+            if i not in seen:
+                seen.add(i)
+                out.append(i)
+    return out

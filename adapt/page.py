@@ -47,6 +47,7 @@ PAGE = r"""<!doctype html><meta charset="utf-8">
       <button id=showrec disabled title="Show atoms included in the receptor">rec.</button>
       <button id=showlig disabled title="Show atoms included in ligand(s)">lig.</button>
       <button id=showother disabled title="Show atoms not included in receptor or ligand">other</button>
+      <button id=fitview disabled title="Fit the whole structure in the view">fit</button>
       <span class=grow></span>
       <button id=saverec class=primary disabled title="Write the receptor PDBQT (reduce hydrogens, Gasteiger charges, AD types)">receptor PDBQT</button>
       <button id=savelig class=primary disabled title="Write one ligand PDBQT per connected fragment">ligand PDBQT</button>
