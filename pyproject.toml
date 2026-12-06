@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sanlab_adapt"
+# Keep this equal to adapt.__version__, and build from a clean, tagged commit.
+#
+# 0.1.2: the first wheel built from a commit (tag v0.1.2). It adds embed=1,
+# api/buttons, chain focus and a fit button, and the session record names the
+# sanlab_ ADFR/MolKit2 wheels instead of null. 0.1.1 and 0.1.1.post1 were built
+# from a working tree that already held the first four changes uncommitted, so
+# they are NOT exactly commit 0f95ec0 (tag v0.1.1, the version the JCIM paper
+# cites).
+#
+# 0.1.1.post1 (same software) added the web assets. 0.1.1 shipped WITHOUT
+# adapt/static/, so ADapt started, served its page, and died on the first GET:
+#
+#   FileNotFoundError: .../site-packages/adapt/static/app.css
+#
+# reaching the browser as "ADapt did not answer (Server disconnected without
+# sending a response)".
+version = "0.1.2"
+description = "ADapt -- prepare PDB entries for docking: assemblies, chains, altlocs, protonation, missing side chains, ion charges, rotamers and mutations"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE.md" }
+authors = [{ name = "Michel Sanner" }]
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+
+# Imported at module level, so they are not optional:
+#   numpy    copies.py, gaps.py, loops.py, rebuild.py
+#   prody    rotamer.py
+#   MolKit2  rotamer.py  -> sanlab_molkit2 (which brings sanlab_prody)
+#   ADFR     reduce, PDBQT writing
+dependencies = [
+    "numpy>=1.19",
+    "sanlab_adfr>=0.0.25",
+    "sanlab_molkit2>=0.0.8",
+]
+
+# LOOP MODELLING ONLY. `openmm` and `pdbfixer` are imported inside functions
+# in adapt/loops.py and nowhere else, so ADapt protonates, mutates and writes
+# PDBQT without them -- and they are 56 MB. A hard dependency would make
+# every install pay for a feature most sessions never reach.
+[project.optional-dependencies]
+loops = ["openmm>=7.6", "pdbfixer"]
+
+[project.urls]
+Homepage = "https://sannerlab.github.io/adapt/"
+
+# A console script, not the `bin/adapt` shell launcher. That script exists to
+# FIND an adcpsuite environment -- ADS_ROOT, no user site-packages, no
+# inherited PYTHONPATH -- because ADapt was installed beside a suite it did
+# not control. Installed as a wheel into the same environment as sanlab_adfr,
+# there is nothing left to find: the interpreter running `adapt` already has
+# ADFR, MolKit2 and reduce on its own path.
+[project.scripts]
+adapt = "adapt.__main__:main"
+
+[tool.setuptools]
+packages = ["adapt"]
+
+# EVERY non-Python file in the package, not an enumerated list of the ones
+# somebody remembered. `data/**/*` alone shipped the ligand table and left
+# out `static/` -- 657 kB of 3Dmol, app.js, app.css and the icon, without
+# which the server raises on its first page render.
+#
+# `*` and `**/*` together because setuptools' `**` does not match files at
+# the top of the directory on every version, and these are the files that
+# matter most.
+[tool.setuptools.package-data]
+adapt = ["data/*", "data/**/*", "static/*", "static/**/*"]
