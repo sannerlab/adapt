@@ -81,9 +81,10 @@ def main(argv=None):
         return subprocess.call([sys.executable, runner] + (['-k', a.k] if a.k else []))
     from . import env
     if a.cmd == 'examples':
-        # ADFR's own test inputs, in whichever ADFR installation is in use
-        import ADFR
-        d = os.path.join(os.path.dirname(os.path.abspath(ADFR.__file__)), 'tests', 'Data')
+        # AGFR's own test inputs, in whichever installation is in use (a
+        # checkout's; the wheels do not carry them)
+        from .agfr import package
+        d = os.path.join(package()[1], 'tests', 'Data')
         print(d)
         for f in sorted(os.listdir(d)):
             if f.endswith('.pdb'):

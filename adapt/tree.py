@@ -17,7 +17,10 @@ them rather than setting parent states itself:
 """
 from collections import OrderedDict
 
-from ADFR.recFromPDB import getResidueKey, getResidueKeyAlt
+from .agfr import module as _agfr_module
+
+getResidueKey = _agfr_module('recFromPDB').getResidueKey
+getResidueKeyAlt = _agfr_module('recFromPDB').getResidueKeyAlt
 
 from . import copies
 from .gaps import key as gapkey

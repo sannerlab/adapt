@@ -135,7 +135,8 @@ def install():
     getLigands and getSites look up in ADFR's module-level pdb2lig and chemComp."""
     if _installed:
         return
-    import ADFR.recFromPDB as R
+    from .agfr import module
+    R = module('recFromPDB')
     original = R.PDBProfiler._classify
     adfr_pdb2lig, adfr_chem, adfr_res = R.pdb2lig, R.chemComp, R.resData
 

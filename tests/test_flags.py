@@ -126,10 +126,21 @@ def test_session_record():
     rec = json.load(open(os.path.join(s.folder, 'session.json')))
     check(rec['input']['name'] == '1a3r.pdb' and len(rec['input']['md5']) == 32)
     env = rec['environment']
-    # adfr-0.0.24 in the ADCP 1.1 suite, sanlab_adfr-<v> from the 3.10+ index
-    check((env['adfr_dist'] or '').startswith(('adfr-', 'sanlab_adfr-')), env)
     check((env['molkit2_dist'] or '').startswith(('molkit2-', 'sanlab_molkit2-')), env)
-    check(set(rec['environment']['adfr_md5']) >= {'utils/runAGFR.py', 'recFromPDB.py'})
+    # AGFR's code is recorded under the package it was in, and only there. From
+    # adfr 0.0.26 that is the AGFR package (sanlab_agfr-<v>) and ADFR ran nothing;
+    # before, in the ADCP 1.1 suite (adfr-0.0.24) or sanlab_adfr 0.0.25, it was
+    # inside ADFR.
+    if env['agfr_package'] is not None:
+        check((env['agfr_dist'] or '').startswith('sanlab_agfr-'), env)
+        check(set(env['agfr_md5']) >= {'runAGFR.py', 'recFromPDB.py', 'pdbqt.py'},
+              env['agfr_md5'])
+        check(env['adfr_package'] is None and env['adfr_dist'] is None
+              and env['adfr_md5'] is None, env)
+    else:
+        check((env['adfr_dist'] or '').startswith(('adfr-', 'sanlab_adfr-')), env)
+        check(set(env['adfr_md5']) >= {'utils/runAGFR.py', 'recFromPDB.py'}, env)
+        check(env['agfr_dist'] is None and env['agfr_md5'] is None, env)
     check([e['what'] for e in rec['events']] == ['check'], rec['events'])
     check(rec['saves'][0]['files'][0]['name'] == '1a3r_rec.pdbqt')
 

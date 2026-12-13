@@ -69,7 +69,8 @@ def receptor(session, folder):
     processed = agfr.processReceptor(atoms, charges=charges)
     path = os.path.join(folder, session.profile._pdbid + '_rec.pdbqt')
     # runAGFR.saveReceptorAsPDBQT, plus a line per rebuilt gap
-    from ADFR import PDBQTlinesForAtoms
+    from .agfr import module
+    PDBQTlinesForAtoms = module('pdbqt').PDBQTlinesForAtoms
     header = _with_rebuilt(session.profile.getPDBQTHeaderLines(), mol)
     for r in getattr(mol, 'rebuilt', ()):
         if not r['written']:

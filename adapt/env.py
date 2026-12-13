@@ -1,11 +1,12 @@
 # Author: Michel Sanner, PhD. Copyright (c) 2026.
-"""The ADFR installation this tool drives, and what it records about it.
+"""The AGFR installation this tool drives, and what it records about it.
 
-The computation is ADFR's own (the AGFRgui code paths), run inside the ADCP
-distribution's Python (the `adcpsuite` env, Python 3.7). This module must be
-imported before any ADFR module is used, because ADFR finds `reduce` through
-$ADS_ROOT (ADFR/utils/MakeGrids.py:findBinary), which the agfr/agfrgui launcher
-scripts export and a bare `python` does not.
+The computation is AGFR's own (the AGFRgui code paths): the AGFR package from
+adfr 0.0.26 on, or the copy inside ADFR in the ADCP distribution's Python (the
+`adcpsuite` env, Python 3.7); see agfr.py. This module must be imported before
+any AGFR module is used, because AGFR finds `reduce` through $ADS_ROOT
+(MakeGrids.py:findBinary), which the agfr/agfrgui launcher scripts export and a
+bare `python` does not.
 """
 import glob
 import hashlib
@@ -18,9 +19,11 @@ ADS_ROOT = os.path.realpath(os.path.join(os.path.dirname(sys.executable), '..'))
 os.environ.setdefault('ADS_ROOT', ADS_ROOT)
 os.environ.setdefault('PYTHONNOUSERSITE', 'disable')
 
-# the ADFR and MolKit2 source files whose md5 identifies the computation that ran
+# the source files whose md5 identifies the computation that ran: AGFR's, in
+# the AGFR package (adfr 0.0.26 and later) or inside ADFR (before), and MolKit2's
 _TRACKED = ('utils/runAGFR.py', 'recFromPDB.py', 'utils/ADprep.py',
             'GUI/pdbAnalyser.py', '__init__.py')
+_TRACKED_AGFR = ('runAGFR.py', 'recFromPDB.py', 'ADprep.py', 'pdbqt.py', '__init__.py')
 _TRACKED_MOLKIT2 = ('openBabelInterface.py', 'AARotamer.py', 'molecule.py')
 
 
@@ -34,24 +37,24 @@ def _md5(path):
 
 def check():
     """Names of what is missing for the PDB panel to work; empty when ready."""
+    from . import agfr
     missing = []
     try:
-        import ADFR  # noqa: F401
+        recFromPDB = agfr.module('recFromPDB')
+        pdbqt = agfr.module('pdbqt')
     except ImportError:
-        missing.append('ADFR (run with the adcpsuite python)')
+        missing.append('AGFR (pip install sanlab_agfr, or run with the adcpsuite python)')
     else:
-        from ADFR import recFromPDB
+        name, pkg = agfr.package()
         if not (hasattr(recFromPDB.PDBProfiler, 'chooseAltloc')
                 and hasattr(recFromPDB.PDBProfiler, 'completeSidechain')
                 and hasattr(recFromPDB, 'ccdIonCharge')):
             missing.append('ADFR 0.0.24 or later (this one, %s, predates the fixes '
-                           'ADapt relies on)' % _dist(os.path.dirname(os.path.abspath(
-                               ADFR.__file__)), 'adfr'))
-        elif '%6.3f %-2s' not in getattr(ADFR, 'PDBQT_FMT', ''):
+                           'ADapt relies on)' % _dist(pkg, name))
+        elif '%6.3f %-2s' not in getattr(pdbqt, 'PDBQT_FMT', ''):
             # up to 0.0.23 the charge was %5.2f in columns 71-75, after the segment name
             missing.append('ADFR 0.0.24 or later (this one, %s, writes PDBQT charges '
-                           'that Vina cannot read)' % _dist(os.path.dirname(os.path.abspath(
-                               ADFR.__file__)), 'adfr'))
+                           'that Vina cannot read)' % _dist(pkg, name))
     reduce_bin = os.path.join(os.environ['ADS_ROOT'], 'bin', 'reduce')
     if not os.access(reduce_bin, os.X_OK):
         missing.append('reduce (%s)' % reduce_bin)
@@ -116,11 +119,22 @@ def _snapshot_commit():
 
 
 def provenance():
-    """What produced a file: interpreter, ADFR and MolKit2 versions, and the md5
-    of their sources that do the work, so any output can be tied to its code."""
-    import ADFR
+    """What produced a file: interpreter, AGFR and MolKit2 versions, and the
+    md5 of their sources that do the work, so any output can be tied to its
+    code.
+
+    AGFR's code is recorded under the package it was in, and the other three
+    keys are None. agfr_* None: AGFR was inside ADFR (adfr 0.0.25 and earlier,
+    the adcpsuite 3.7 env) and adfr_* says which. adfr_* None: AGFR was its own
+    package (adfr 0.0.26 and later) and ADapt ran no ADFR code -- whether an
+    ADFR was installed beside it is not recorded, because nothing of it ran.
+    A record made before ADapt 0.1.3 has no agfr_* keys: AGFR was inside ADFR.
+    """
     import MolKit2
-    pkg = os.path.dirname(os.path.abspath(ADFR.__file__))
+    from . import agfr as _agfr
+    name, pkg = _agfr.package()
+    adfr = pkg if name == 'adfr' else None
+    agfr = pkg if name == 'agfr' else None
     mk2 = os.path.dirname(os.path.abspath(MolKit2.__file__))
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     # git only speaks for ADapt when ADapt's folder is the top of a checkout:
@@ -135,9 +149,12 @@ def provenance():
         'python': sys.version.split()[0],
         'executable': sys.executable,
         'ADS_ROOT': os.environ.get('ADS_ROOT'),
-        'adfr_package': pkg,
-        'adfr_dist': _dist(pkg, 'adfr'),
-        'adfr_md5': _sums(pkg, _TRACKED),
+        'adfr_package': adfr,
+        'adfr_dist': _dist(adfr, 'adfr') if adfr else None,
+        'adfr_md5': _sums(adfr, _TRACKED) if adfr else None,
+        'agfr_package': agfr,
+        'agfr_dist': _dist(agfr, 'agfr') if agfr else None,
+        'agfr_md5': _sums(agfr, _TRACKED_AGFR) if agfr else None,
         'molkit2_package': mk2,
         'molkit2_dist': _dist(mk2, 'molkit2'),
         'molkit2_md5': _sums(mk2, _TRACKED_MOLKIT2),

@@ -35,7 +35,8 @@ PDB_SUFFIXES = ('.pdb', '.ent', '.pdb.gz', '.ent.gz', '.cif', '.cif.gz', '.mmcif
 def gui_options():
     """The options AGFRgui starts with: agfrgui's parser, no arguments
     (ADFR/GUI/__init__.py:makeGridGUI -> GridGUI.configure)."""
-    from ADFR.utils.optParser import AGFRParser
+    from .agfr import module
+    AGFRParser = module('optParser').AGFRParser
     opts = vars(AGFRParser(prog='agfrgui').parse_args([]))
     opts.pop('debug', None)
     opts.pop('inputFolder', None)
@@ -116,7 +117,8 @@ class Session(object):
             'saves': self.saves,
         }
 
-        from ADFR.utils.runAGFR import runAGFR
+        from .agfr import module
+        runAGFR = module('runAGFR').runAGFR
         with captured(self.log):
             self.options = gui_options()
             self.agfr = runAGFR()

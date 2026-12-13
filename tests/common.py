@@ -1,6 +1,6 @@
 # Author: Michel Sanner, PhD. Copyright (c) 2026.
-"""Shared helpers: the ADFR test PDBs, a per-run output folder, the headless
-ADFR oracle, and tree-walking helpers that click the way a user would."""
+"""Shared helpers: AGFR's test PDBs, a per-run output folder, the headless
+AGFR oracle, and tree-walking helpers that click the way a user would."""
 import contextlib
 import datetime
 import io
@@ -14,9 +14,11 @@ from adapt import env  # noqa: E402  (sets ADS_ROOT)
 from adapt.session import LOCK, Session  # noqa: E402
 from adapt.tree import CHECKED, LIG, PARTIAL, REC, UNCHECKED  # noqa: E402,F401
 
-import ADFR  # noqa: E402
+from adapt.agfr import module, package  # noqa: E402
 
-DATA = os.path.join(os.path.dirname(ADFR.__file__), 'tests', 'Data')
+# AGFR's own tests' inputs: AGFR/tests/Data, or ADFR/tests/Data where AGFR is
+# inside ADFR. A checkout's, or a checkout's tests linked into the install.
+DATA = os.path.join(package()[1], 'tests', 'Data')
 PDBS = sorted(f for f in os.listdir(DATA) if f.endswith('.pdb'))
 
 # outputs of one test run, inside the repo (git-ignored), never /tmp
@@ -48,10 +50,10 @@ def quiet():
 
 
 def oracle_receptor(pdb, folder, **extra):
-    """ADFR's own headless receptor path (what ADFR/tests/testAGFR.py runs):
+    """AGFR's own headless receptor path (what AGFR/tests/testAGFR.py runs):
     runAGFR()(receptorFile=..., toPdbqt=True, ...) -> <pdbid>_rec.pdbqt."""
-    from ADFR.utils.runAGFR import runAGFR
-    from ADFR.tests.defaultkw import kw_base
+    runAGFR = module('runAGFR').runAGFR
+    kw_base = module('tests.defaultkw').kw_base
     kw = kw_base.copy()
     kw.update({'receptorFile': os.path.join(DATA, pdb), 'toPdbqt': True})
     kw.update(extra)

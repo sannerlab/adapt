@@ -109,7 +109,8 @@ def _oracle_ligands(pdb, tab, chid, folder):
     """ADFR's ligand path on atoms flagged with prody directly: chain `chid`
     of segment A, no water, no unsupported atom types, the chosen altloc."""
     from adapt.session import gui_options
-    from ADFR.utils.runAGFR import runAGFR
+    from adapt.agfr import module
+    runAGFR = module('runAGFR').runAGFR
     from common import DATA
     with quiet():
         a = runAGFR()
